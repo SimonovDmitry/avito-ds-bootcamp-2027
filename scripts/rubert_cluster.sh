@@ -17,15 +17,24 @@ model=${RUBERT_MODEL:-rubert-candidate}
 legacy_dir=
 case "$model" in
     rubert) model=rubert-candidate ;;
+    rubert-d1) model=rubert-max-aware ;;
+    rubert-d2) model=rubert-hierarchical ;;
 esac
 default_batch_size=32
 default_max_length=192
 case "$model" in
     rubert-candidate) default_dir=artifacts/rubert_candidate; legacy_dir=artifacts/rubert ;;
     rubert-joint) default_dir=artifacts/rubert_joint ;;
+    rubert-max-aware) default_dir=artifacts/rubert_max_aware; legacy_dir=artifacts/rubert_d1 ;;
+    rubert-hierarchical) default_dir=artifacts/rubert_hierarchical; legacy_dir=artifacts/rubert_d2 ;;
     *) printf 'Неизвестная модель RuBERT: %s\n' "$model" >&2; exit 2 ;;
 esac
 training_options=(--model "$model")
+if [[ "${RUBERT_LEXICAL:-0}" == 1 ]]; then
+    default_dir="${default_dir}_lexical"
+    legacy_dir=${legacy_dir:+${legacy_dir}_lexical}
+    training_options+=(--lexical)
+fi
 if [[ "$stage" != benchmark && -n "$legacy_dir" && ! -d "$default_dir/train" && -d "$legacy_dir/train" ]]; then
     default_dir=$legacy_dir
 fi
@@ -104,6 +113,10 @@ case "$stage" in
         require_input data/val.csv
         write_report val_metrics evaluate
         ;;
+    compare)
+        require_input data/val.csv
+        write_report compare_metrics compare-rubert --folds "${RUBERT_FOLDS:-5}"
+        ;;
     submission)
         require_input data/train.csv
         require_input data/val.csv
@@ -117,7 +130,7 @@ case "$stage" in
             --output "$run_dir/answer.csv" --device "$device" --batch-size "$batch_size"
         ;;
     *)
-        printf 'Использование: %s [check|benchmark|evaluate|submission]\n' "$0" >&2
+        printf 'Использование: %s [check|benchmark|evaluate|compare|submission]\n' "$0" >&2
         exit 2
         ;;
 esac
