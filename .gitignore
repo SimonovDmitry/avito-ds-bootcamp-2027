@@ -153,6 +153,7 @@ activemq-data/
 .env
 .envrc
 .venv
+.venv-rubert/
 env/
 venv/
 ENV/
@@ -221,3 +222,13 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local datasets, checkpoints, and prediction outputs
+/data/
+/models/
+/artifacts/
+/cluster_results/
+/answer.csv
+/slurm-*.log
+/.idea/
+.DS_Store
