@@ -27,6 +27,16 @@ case "$model" in
     rubert-joint) default_dir=artifacts/rubert_joint ;;
     rubert-max-aware) default_dir=artifacts/rubert_max_aware; legacy_dir=artifacts/rubert_d1 ;;
     rubert-hierarchical) default_dir=artifacts/rubert_hierarchical; legacy_dir=artifacts/rubert_d2 ;;
+    rubert-span)
+        default_dir=artifacts/rubert_span
+        default_batch_size=16
+        default_max_length=320
+        ;;
+    rubert-verifier)
+        default_dir=artifacts/rubert_verifier
+        default_batch_size=8
+        default_max_length=512
+        ;;
     *) printf 'Неизвестная модель RuBERT: %s\n' "$model" >&2; exit 2 ;;
 esac
 training_options=(--model "$model")
@@ -96,13 +106,21 @@ write_report() (
 case "$stage" in
     check)
         resolve_backbone
+        check_options=()
+        if [[ "$model" == rubert-span || "$model" == rubert-verifier ]]; then
+            check_options+=(--batch-size "$batch_size")
+        fi
         "$python_bin" -u -X faulthandler -m src check-rubert "${training_options[@]}" \
-            --backbone "$backbone" --max-length "$max_length" --device "$device"
+            --backbone "$backbone" --max-length "$max_length" --device "$device" "${check_options[@]}"
         ;;
     benchmark)
         require_input data/train.csv
         require_input data/val.csv
         resolve_backbone
+        if [[ "$model" == rubert-verifier && -n "${RUBERT_TRAIN_PROPOSALS:-}" ]]; then
+            require_input "$RUBERT_TRAIN_PROPOSALS"
+            training_options+=(--train-proposals "$RUBERT_TRAIN_PROPOSALS")
+        fi
         "$python_bin" -u -X faulthandler -m src train-rubert "${training_options[@]}" \
             --input data/train.csv --output "$run_dir/train" --backbone "$backbone" \
             --folds "${RUBERT_FOLDS:-5}" --epochs "${RUBERT_EPOCHS:-3}" \
